@@ -15,5 +15,9 @@
   "githubRepos": [
     "orange3134/meishi-pop-exporter"
   ],
-  "packages": []
+  "packages": [],
+  "retiredPackages": {
+    "com.avatarnamecard.exporter": "jp.pipipigiken.mpexporter",
+    "com.avatarnamecard.avatar-package": "jp.pipipigiken.mpavatar-package"
+  }
 }

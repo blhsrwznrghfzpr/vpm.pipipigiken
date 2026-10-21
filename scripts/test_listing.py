@@ -60,6 +60,38 @@ class MultiRepositoryTests(unittest.TestCase):
         self.assertTrue(urls[-1].endswith('page=3'))
         self.assertEqual(downloads, ['https://example.jp/tool.zip'])
 
+    def test_retired_ids_are_hidden_with_all_old_versions(self):
+        source = dict(SOURCE, retiredPackages={'jp.example.old': 'jp.example.new'})
+        old = [manifest('jp.example.old', version) for version in ('0.2.2', '0.2.5')]
+        new = manifest('jp.example.new', '0.2.6')
+        new['legacyPackages'] = ['jp.example.old']
+        other = manifest('jp.example.other', '1.0.0')
+        previous = make_listing(SOURCE, old + [new, other])
+        current = make_listing(source, old + [new, other])
+        self.assertEqual(set(current['packages']), {'jp.example.new', 'jp.example.other'})
+        self.assertEqual(current['packages']['jp.example.new']['versions']['0.2.6'], new)
+        check_preserved(previous, current, retired=source['retiredPackages'])
+        check_preserved(current, current, retired=source['retiredPackages'])
+        with self.assertRaisesRegex(ValueError, 'disappeared'):
+            check_preserved(previous, current)
+        broken = copy.deepcopy(current)
+        del broken['packages']['jp.example.other']
+        with self.assertRaisesRegex(ValueError, 'disappeared'):
+            check_preserved(previous, broken, retired=source['retiredPackages'])
+
+    def test_retirement_requires_available_migration_target(self):
+        source = dict(SOURCE, retiredPackages={'jp.example.old': 'jp.example.new'})
+        old = manifest('jp.example.old', '0.2.5')
+        new = manifest('jp.example.new', '0.2.6')
+        other = manifest('jp.example.other', '1.0.0')
+        for items in ([old, other], [old, new, other]):
+            with self.assertRaisesRegex(ValueError, 'migration target'):
+                make_listing(source, items)
+        new['legacyPackages'] = ['jp.example.old']
+        other['vpmDependencies'] = {'jp.example.old': '0.2.5'}
+        with self.assertRaisesRegex(ValueError, 'depends on a retired'):
+            make_listing(source, [old, new, other])
+
     def test_duplicates_fail_instead_of_overwriting(self):
         item = manifest('jp.example.first', '1.2.3')
         with self.assertRaisesRegex(ValueError, 'Duplicate'):

@@ -95,19 +95,37 @@ def make_listing(source, manifests):
             raise ValueError('Missing ZIP integrity hash')
         if not manifest['url'].startswith('https://'):
             raise ValueError('Package downloads must use HTTPS')
+        if name in source.get('retiredPackages', {}):
+            continue
         versions = listing['packages'].setdefault(name, {'versions': {}})['versions']
         if version in versions:
             raise ValueError(f'Duplicate package version: {name}@{version}')
         versions[version] = copy.deepcopy(manifest)
     if not listing['packages']:
         raise ValueError('Refusing to deploy an empty package listing; publish a release first')
+    check_retired_packages(listing, source.get('retiredPackages', {}))
     return listing
 
 
-def check_preserved(previous, current, replacements=None):
+def check_retired_packages(listing, retired):
+    for old, replacement in retired.items():
+        versions = listing['packages'].get(replacement, {}).get('versions', {})
+        if old in listing['packages'] or not versions or not any(
+                old in item.get('legacyPackages', []) for item in versions.values()):
+            raise ValueError(f'Retired package requires a published migration target: {old} -> {replacement}')
+    for package in listing['packages'].values():
+        for item in package['versions'].values():
+            if set(item.get('vpmDependencies', {})) & set(retired):
+                raise ValueError('Listed package still depends on a retired package')
+
+
+def check_preserved(previous, current, replacements=None, retired=None):
     if previous['id'] != current['id'] or previous['url'] != current['url']:
         raise ValueError('Existing repository ID and URL must remain unchanged')
+    check_retired_packages(current, retired or {})
     for name, package in previous['packages'].items():
+        if name in (retired or {}):
+            continue
         for version, manifest in package['versions'].items():
             updated = current['packages'].get(name, {}).get('versions', {}).get(version)
             if updated is None:
@@ -132,7 +150,7 @@ if __name__ == '__main__':
         if error.code != 404:
             raise
     else:
-        check_preserved(previous, listing, replacements)
+        check_preserved(previous, listing, replacements, source.get('retiredPackages', {}))
     content = json.dumps(listing, ensure_ascii=False, indent=2) + '\n'
     for filename in ('vpm.json', 'index.json'):
         (ROOT / 'Website' / filename).write_text(content)

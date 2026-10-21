@@ -57,7 +57,13 @@ python3 scripts/build_listing.py
 
 Python 3.10以降の標準ライブラリで動作します。`Website/vpm.json` と互換用の `Website/index.json` を生成します。正式なVCC追加URLは `vpm.json` です。MacのPythonで証明書ストアが未設定なら、適切なCA証明書ストアを設定してください。証明書検証は無効化しません。
 
-公開済みのバージョンが消えたり、ダウンロードURL・ハッシュが変わった場合は公開を停止します。重複したパッケージID・バージョンも拒否します。
+公開済みのバージョンが消えたり、ダウンロードURL・ハッシュが変わった場合は公開を停止します。ただし、明示的に承認された旧IDの非表示は、下記の `retiredPackages` による移行先の検証を通した場合だけ許可します。重複したパッケージID・バージョンも拒否します。
+
+### 旧パッケージIDの非表示
+
+`source.json` の `retiredPackages` に旧IDから新IDへの対応を明示した場合、旧IDの全バージョンをVCC一覧（vpm.json / index.json）から除外します。新IDが公開一覧に存在し、旧IDを `legacyPackages` に宣言していることを検証します。残すパッケージが旧IDへ依存する場合は公開を停止します。未指定のパッケージの消失・URLやハッシュの変更は引き続き拒否します。
+
+2026-10-21、別環境でv0.2.6の表示・インストール成功をユーザーが確認し、旧版非表示を指示したため、`com.avatarnamecard.exporter` と `com.avatarnamecard.avatar-package` を登録しました。GitHubの過去Releaseと添付ZIPは保持します。
 
 ### 初期リリースの移行記録
 
