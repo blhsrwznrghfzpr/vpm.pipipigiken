@@ -24,7 +24,10 @@ ResoPon の変換には、Unity 拡張と同じ版の [ResoPon.exe](https://gith
 
 ```json
 "githubRepos": [
-  "orange3134/meishi-pop-exporter",
+  {
+    "repository": "orange3134/meishi-pop-exporter",
+    "publishedSince": "2026-09-09T13:54:46Z"
+  },
   {
     "repository": "orange3134/new-tool",
     "publishedSince": "2026-12-16T00:00:00Z"
@@ -36,7 +39,7 @@ ResoPon の変換には、Unity 拡張と同じ版の [ResoPon.exe](https://gith
 
 - ツールごとに独立したバージョン番号を使えます。
 - 一覧のID `jp.pipipigiken.vpm` と追加URLは維持します。登録済みの利用者は、VCCで一覧を更新すると新しいツールを選べます。
-- 文字列形式または `publishedSince` 省略時は全期間が対象です。指定すると GitHub Release の `published_at` が指定日時（UTC、秒単位）以降のものを収集します。指定時刻ちょうどの公開も含みます。
+- `githubRepos` の各要素には `repository` と `publishedSince` の両方が必須です。GitHub Release の `published_at` が `publishedSince`（UTC、秒単位）と同じか、それより後のものを収集します。
 - 全登録先で公開済みの正式版とプレリリースを収集し、Draft は除外します。GitHub のプレリリースには `package.json` の `version` にも `1.0.0-alpha.1` などの SemVer プレリリース識別子が必要です。正式版の番号を使うと一覧の更新が停止します。
 - 公開済みのプレリリースも削除や差し替えの検査対象です。修正版は新しいバージョンで公開してください。ZIPは1ファイル256 MiBまでです。
 - Unitypackage単体、VPM形式ではないZIP、GitHub自動生成ソースアーカイブは取り込みません。

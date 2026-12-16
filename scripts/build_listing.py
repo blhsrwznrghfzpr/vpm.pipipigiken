@@ -58,12 +58,11 @@ def utc_timestamp(value):
     return datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ')
 
 
-def releases(repository, fetch=fetch_json, download=fetch_bytes):
-    since = None
-    if isinstance(repository, dict):
-        if 'publishedSince' in repository:
-            since = utc_timestamp(repository['publishedSince'])
-        repository = repository['repository']
+def releases(entry, fetch=fetch_json, download=fetch_bytes):
+    if not isinstance(entry, dict) or not {'repository', 'publishedSince'} <= entry.keys():
+        raise ValueError('Each githubRepos entry requires repository and publishedSince')
+    repository = entry['repository']
+    since = utc_timestamp(entry['publishedSince'])
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError(f'Invalid GitHub repository: {repository}')
     page = 1
@@ -74,7 +73,7 @@ def releases(repository, fetch=fetch_json, download=fetch_bytes):
         for release in batch:
             if release['draft']:
                 continue
-            if since is not None and utc_timestamp(release['published_at']) < since:
+            if utc_timestamp(release['published_at']) < since:
                 continue
             for asset in release['assets']:
                 if not asset['name'].lower().endswith('.zip'):
@@ -94,8 +93,8 @@ def releases(repository, fetch=fetch_json, download=fetch_bytes):
 
 def collect(source):
     manifests = []
-    for repository in source.get('githubRepos', []):
-        manifests.extend(releases(repository))
+    for entry in source.get('githubRepos', []):
+        manifests.extend(releases(entry))
     # Also support the official template's explicit package ZIP URLs.
     for package in source.get('packages', []):
         for url in package['releases']:
