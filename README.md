@@ -10,6 +10,9 @@ Unity・VRChat向けツールの共通VPM配布リストです。
 |---|---|
 | [orange3134/vpm](https://github.com/orange3134/vpm)（ここ） | 共通配布一覧・Webページ・一覧更新処理 |
 | [orange3134/meishi-pop-exporter](https://github.com/orange3134/meishi-pop-exporter) | MEISHI Pop Exporterのソース・VPM用ZIP・Unitypackage・Release |
+| [orange3134/VRMtoResonitePackage](https://github.com/orange3134/VRMtoResonitePackage) | ResoPon の Unity 拡張（`jp.pipipigiken.resopon`）と同じ版の Windows 用 EXE を Release で配布 |
+
+ResoPon の変換には、Unity 拡張と同じ版の [ResoPon.exe](https://github.com/orange3134/VRMtoResonitePackage/releases) が必要です。VPM で拡張を更新したときは、EXE も別途更新してください。
 
 このリポジトリにはツールのソースや配布用Releaseを置きません。MEISHI Popアプリ本体は非公開のままです。
 
