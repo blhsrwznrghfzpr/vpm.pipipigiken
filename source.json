@@ -14,7 +14,10 @@
   },
   "githubRepos": [
     "orange3134/meishi-pop-exporter",
-    "orange3134/VRMtoResonitePackage"
+    {
+      "repository": "orange3134/VRMtoResonitePackage",
+      "publishedSince": "2026-12-16T00:00:00Z"
+    }
   ],
   "packages": [],
   "retiredPackages": {
