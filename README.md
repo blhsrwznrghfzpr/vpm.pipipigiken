@@ -55,6 +55,8 @@ ResoPon の変換には、Unity 拡張と同じ版の [ResoPon.exe](https://gith
 gh workflow run build-listing.yml --repo orange3134/vpm
 ```
 
+一覧を生成する `build-listing` と、GitHub Pages に公開する `deploy` は別のジョブです。公開前に成果物が一覧に反映されるまで合計最大60秒待機します。`deploy` だけが失敗した場合は、最新の実行で **Re-run failed jobs** を選ぶと、生成済みの成果物を再利用できます。成果物の保存期間（1日）を過ぎた場合は **Run workflow** で作り直してください。
+
 GitHubの仕様により、公開リポジトリで長期間の無操作が続くと定期実行が無効になる場合があります。新しいツールを公開するときはActionsの状態を確認してください。
 
 標準GitHub-hostedランナーを使う公開リポジトリのActions実行時間は無料です。[GitHub公式説明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
