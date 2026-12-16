@@ -13,7 +13,10 @@
     "text": "View on GitHub"
   },
   "githubRepos": [
-    "orange3134/meishi-pop-exporter",
+    {
+      "repository": "orange3134/meishi-pop-exporter",
+      "publishedSince": "2026-09-09T13:54:46Z"
+    },
     {
       "repository": "orange3134/VRMtoResonitePackage",
       "publishedSince": "2026-12-16T00:00:00Z"
