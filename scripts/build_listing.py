@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Collect VPM ZIP releases from all repositories in source.json."""
 import copy
+from datetime import datetime
 import hashlib
 import io
 import json
@@ -14,7 +15,13 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ZIP_BYTES = 256 * 1024 * 1024
 MAX_MANIFEST_BYTES = 1024 * 1024
-VERSION = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z.-]+)?')
+NUMBER = r'(?:0|[1-9][0-9]*)'
+IDENTIFIER = rf'(?:{NUMBER}|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
+VERSION = re.compile(
+    rf'{NUMBER}\.{NUMBER}\.{NUMBER}'
+    rf'(?:-(?P<prerelease>{IDENTIFIER}(?:\.{IDENTIFIER})*))?'
+    r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?'
+)
 
 
 def fetch_bytes(url, api=False, limit=MAX_ZIP_BYTES):
@@ -47,7 +54,15 @@ def manifest_from_zip(data, url):
     return manifest
 
 
-def releases(repository, fetch=fetch_json, download=fetch_bytes):
+def utc_timestamp(value):
+    return datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ')
+
+
+def releases(entry, fetch=fetch_json, download=fetch_bytes):
+    if not isinstance(entry, dict) or not {'repository', 'publishedSince'} <= entry.keys():
+        raise ValueError('Each githubRepos entry requires repository and publishedSince')
+    repository = entry['repository']
+    since = utc_timestamp(entry['publishedSince'])
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError(f'Invalid GitHub repository: {repository}')
     page = 1
@@ -56,7 +71,9 @@ def releases(repository, fetch=fetch_json, download=fetch_bytes):
         if not batch:
             break
         for release in batch:
-            if release['draft'] or release['prerelease']:
+            if release['draft']:
+                continue
+            if utc_timestamp(release['published_at']) < since:
                 continue
             for asset in release['assets']:
                 if not asset['name'].lower().endswith('.zip'):
@@ -64,15 +81,20 @@ def releases(repository, fetch=fetch_json, download=fetch_bytes):
                 if asset.get('size', 0) > MAX_ZIP_BYTES:
                     raise ValueError(f'ZIP is too large: {asset["name"]}')
                 manifest = manifest_from_zip(download(asset['browser_download_url']), asset['browser_download_url'])
-                if manifest is not None:
-                    yield manifest
+                if manifest is None:
+                    continue
+                if release['prerelease']:
+                    version = VERSION.fullmatch(manifest['version'])
+                    if not version or not version['prerelease']:
+                        raise ValueError(f'Expected prerelease version in {asset["name"]}')
+                yield manifest
         page += 1
 
 
 def collect(source):
     manifests = []
-    for repository in source.get('githubRepos', []):
-        manifests.extend(releases(repository))
+    for entry in source.get('githubRepos', []):
+        manifests.extend(releases(entry))
     # Also support the official template's explicit package ZIP URLs.
     for package in source.get('packages', []):
         for url in package['releases']:
@@ -90,7 +112,7 @@ def make_listing(source, manifests):
     for manifest in manifests:
         name, version = manifest['name'], manifest['version']
         if not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', name) or not VERSION.fullmatch(version):
-            raise ValueError(f'Invalid package name or stable version: {name}@{version}')
+            raise ValueError(f'Invalid package name or SemVer version: {name}@{version}')
         if not re.fullmatch(r'[0-9a-f]{64}', manifest['zipSHA256']):
             raise ValueError('Missing ZIP integrity hash')
         if not manifest['url'].startswith('https://'):

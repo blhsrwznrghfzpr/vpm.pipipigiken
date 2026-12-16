@@ -10,6 +10,9 @@ Unity・VRChat向けツールの共通VPM配布リストです。
 |---|---|
 | [orange3134/vpm](https://github.com/orange3134/vpm)（ここ） | 共通配布一覧・Webページ・一覧更新処理 |
 | [orange3134/meishi-pop-exporter](https://github.com/orange3134/meishi-pop-exporter) | MEISHI Pop Exporterのソース・VPM用ZIP・Unitypackage・Release |
+| [orange3134/VRMtoResonitePackage](https://github.com/orange3134/VRMtoResonitePackage) | ResoPon の Unity 拡張（`jp.pipipigiken.resopon`）と同じ版の Windows 用 EXE を Release で配布 |
+
+ResoPon の変換には、Unity 拡張と同じ版の [ResoPon.exe](https://github.com/orange3134/VRMtoResonitePackage/releases) が必要です。VPM で拡張を更新したときは、EXE も別途更新してください。
 
 このリポジトリにはツールのソースや配布用Releaseを置きません。MEISHI Popアプリ本体は非公開のままです。
 
@@ -17,12 +20,18 @@ Unity・VRChat向けツールの共通VPM配布リストです。
 
 1. ツール専用の公開リポジトリを用意します（例：`orange3134/new-tool`）。非公開の開発プロジェクトがある場合は、公開対象のパッケージだけを配布リポジトリへコピーします。
 2. 固有のパッケージID（例：`jp.pipipigiken.new-tool`）とバージョンを設定し、**ZIP直下にpackage.jsonがあるVPMパッケージ**をGitHub Releaseへ添付します。[公式パッケージテンプレート](https://github.com/vrchat-community/template-package)も利用できます。Unitypackageも配布する場合は、そのツールのリリース処理で生成します。
-3. `source.json` の `githubRepos` に1行追加してpushします。
+3. `source.json` の `githubRepos` に登録先を追加してpushします。
 
 ```json
 "githubRepos": [
-  "orange3134/meishi-pop-exporter",
-  "orange3134/new-tool"
+  {
+    "repository": "orange3134/meishi-pop-exporter",
+    "publishedSince": "2026-09-09T13:54:46Z"
+  },
+  {
+    "repository": "orange3134/new-tool",
+    "publishedSince": "2026-12-16T00:00:00Z"
+  }
 ]
 ```
 
@@ -30,7 +39,9 @@ Unity・VRChat向けツールの共通VPM配布リストです。
 
 - ツールごとに独立したバージョン番号を使えます。
 - 一覧のID `jp.pipipigiken.vpm` と追加URLは維持します。登録済みの利用者は、VCCで一覧を更新すると新しいツールを選べます。
-- Draft / PrereleaseのReleaseは対象外です。安定版SemVerを使用してください。ZIPは1ファイル256 MiBまでです。
+- `githubRepos` の各要素には `repository` と `publishedSince` の両方が必須です。GitHub Release の `published_at` が `publishedSince`（UTC、秒単位）と同じか、それより後のものを収集します。
+- 全登録先で公開済みの正式版とプレリリースを収集し、Draft は除外します。GitHub のプレリリースには `package.json` の `version` にも `1.0.0-alpha.1` などの SemVer プレリリース識別子が必要です。正式版の番号を使うと一覧の更新が停止します。
+- 公開済みのプレリリースも削除や差し替えの検査対象です。修正版は新しいバージョンで公開してください。ZIPは1ファイル256 MiBまでです。
 - Unitypackage単体、VPM形式ではないZIP、GitHub自動生成ソースアーカイブは取り込みません。
 - 他の配布元のパッケージへ依存する場合は、その配布元もVCCへ登録する必要があります。
 

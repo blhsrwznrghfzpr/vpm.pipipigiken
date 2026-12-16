@@ -8,6 +8,7 @@ import zipfile
 from build_listing import check_preserved, make_listing, manifest_from_zip, releases
 
 SOURCE = {'name': 'Test tools', 'id': 'jp.example.vpm', 'url': 'https://example.jp/vpm.json', 'author': {'name': 'Test'}}
+REPO = {'repository': 'owner/tool', 'publishedSince': '2026-12-16T00:00:00Z'}
 
 
 def manifest(name, version):
@@ -40,10 +41,9 @@ class MultiRepositoryTests(unittest.TestCase):
         self.assertEqual(actual['zipSHA256'], hashlib.sha256(data).hexdigest())
         self.assertIsNone(manifest_from_zip(package_zip(value, nested=True), 'https://example.jp/source.zip'))
 
-    def test_all_pages_excluding_drafts_and_prereleases(self):
-        value = manifest('jp.example.first', '1.2.3')
+    def test_all_pages_including_prereleases_excluding_drafts(self):
         def release(draft=False, prerelease=False):
-            return {'draft': draft, 'prerelease': prerelease, 'assets': [
+            return {'draft': draft, 'prerelease': prerelease, 'published_at': REPO['publishedSince'], 'assets': [
                 {'name': 'tool.zip', 'browser_download_url': 'https://example.jp/tool.zip'},
                 {'name': 'tool.unitypackage', 'browser_download_url': 'https://example.jp/tool.unitypackage'}]}
         pages = iter([[release(True), release(prerelease=True)], [release()], []])
@@ -54,11 +54,53 @@ class MultiRepositoryTests(unittest.TestCase):
             return next(pages)
         def download(url):
             downloads.append(url)
-            return package_zip(value)
-        result = list(releases('owner/tool', fetch, download))
-        self.assertEqual(len(result), 1)
+            version = '1.2.3-alpha.1' if len(downloads) == 1 else '1.2.3'
+            return package_zip(manifest('jp.example.first', version))
+        result = list(releases(REPO, fetch, download))
+        self.assertEqual([item['version'] for item in result], ['1.2.3-alpha.1', '1.2.3'])
         self.assertTrue(urls[-1].endswith('page=3'))
-        self.assertEqual(downloads, ['https://example.jp/tool.zip'])
+        self.assertEqual(downloads, ['https://example.jp/tool.zip'] * 2)
+
+    def test_published_since_includes_boundary_before_downloading(self):
+        def release(timestamp, version):
+            return {'draft': False, 'prerelease': '-' in version, 'published_at': timestamp,
+                    'assets': [{'name': 'tool.zip', 'browser_download_url': f'https://example.jp/{version}'}]}
+
+        pages = iter([[release('2026-12-16T00:00:01Z', '1.0.0'),
+                       release('2026-12-15T23:59:59Z', '0.9.0')],
+                      [release('2026-12-16T00:00:00Z', '1.0.0-rc.1')], []])
+        def download(url):
+            version = url.rsplit('/', 1)[1]
+            self.assertNotEqual(version, '0.9.0')
+            return package_zip(manifest('jp.example.tool', version))
+
+        items = releases(REPO, lambda url, api: next(pages), download)
+        listing = make_listing(SOURCE, items)
+        self.assertEqual(set(listing['packages']['jp.example.tool']['versions']), {'1.0.0', '1.0.0-rc.1'})
+        with self.assertRaises(ValueError):
+            list(releases(dict(REPO, publishedSince='invalid'), lambda url, api: []))
+
+    def test_repository_requires_both_fields(self):
+        for entry in ('owner/tool', {'repository': 'owner/tool'}, {'publishedSince': REPO['publishedSince']}):
+            with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, 'githubRepos'):
+                list(releases(entry, lambda url, api: []))
+
+    def test_semver_prerelease_identifiers(self):
+        for version in ('1.0.0-alpha.1', '1.0.0-beta.2+build.7', '1.0.0-rc.1'):
+            make_listing(SOURCE, [manifest('jp.example.tool', version)])
+        for version in ('1.0.0-', '1.0.0-alpha.01', '1.0.0-a..b', '1.0.0.1'):
+            with self.assertRaises(ValueError):
+                make_listing(SOURCE, [manifest('jp.example.tool', version)])
+
+    def test_prerelease_cannot_publish_as_stable(self):
+        asset = {'name': 'tool.zip', 'browser_download_url': 'https://example.jp/tool.zip'}
+        for version in ('1.0.0', '1.0.0+build-1'):
+            release = {'draft': False, 'prerelease': True, 'assets': [asset],
+                       'published_at': REPO['publishedSince']}
+            pages = iter([[release], []])
+            data = package_zip(manifest('jp.example.tool', version))
+            with self.assertRaisesRegex(ValueError, 'Expected prerelease'):
+                list(releases(REPO, lambda url, api: next(pages), lambda url: data))
 
     def test_retired_ids_are_hidden_with_all_old_versions(self):
         source = dict(SOURCE, retiredPackages={'jp.example.old': 'jp.example.new'})
