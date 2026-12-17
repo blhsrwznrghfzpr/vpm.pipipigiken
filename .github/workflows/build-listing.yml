@@ -21,18 +21,18 @@ jobs:
     outputs:
       artifact_name: ${{ env.PAGES_ARTIFACT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - name: Collect all tools from registered GitHub repositories
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/build_listing.py
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           name: ${{ env.PAGES_ARTIFACT }}
           path: Website
@@ -72,6 +72,6 @@ jobs:
           exit 1
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
