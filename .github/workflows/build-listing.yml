@@ -8,17 +8,18 @@ on:
     paths: ['source.json', 'Website/**', 'scripts/build_listing.py', 'release-migrations.json', '.github/workflows/build-listing.yml']
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build-listing:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    # A deploy-only retry must reuse the name from the successful build.
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+    outputs:
+      artifact_name: ${{ env.PAGES_ARTIFACT }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +34,44 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: Website
+
+  deploy:
+    needs: build-listing
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      PAGES_ARTIFACT: ${{ needs.build-listing.outputs.artifact_name }}
+    steps:
+      # deploy-pages fails immediately if the upload is not visible yet.
+      - name: Wait for the Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if ! count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT" --jq '.total_count'); then
+              count=unknown
+              continue
+            fi
+            case "$count" in
+              1) exit 0 ;;
+              0) continue ;;
+              *) break ;;
+            esac
+          done
+          echo "::error::Expected one $PAGES_ARTIFACT artifact, found $count"
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
